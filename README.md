@@ -7,6 +7,8 @@ Le joueur arrive en root sur une copie figée de la machine. Avec un faux termin
 
 Ouvre `index.html` dans un navigateur, ou utilise la version GitHub Pages. Le jeu ne demande ni installation ni serveur.
 
+https://vbenji23.github.io/dernier-login-ctf/ liens web github pages 
+
 ## Ce que le jeu fait travailler
 
 - Lecture de journaux Apache et `auth.log`, et comptage avec `cut | sort | uniq -c`
