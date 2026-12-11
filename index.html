@@ -128,6 +128,11 @@ button,input{font:inherit}
 .done h2{margin:0 0 6px;font-size:clamp(26px,3.5vw,38px);line-height:1.1}
 .tl{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:10px}
 .tl li{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:12px;align-items:baseline}
+.rem{margin-top:26px;padding:18px;border:2px solid var(--ink);border-radius:8px}
+.rem h3{margin:0 0 6px;font-size:22px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.rem h3 span{font-family:'IBM Plex Mono',monospace;white-space:nowrap}
+.rem p{margin:0 0 10px;color:var(--mut);max-width:80ch}.rem code{font-family:'IBM Plex Mono',monospace;color:var(--ink)}
+.rem ul{list-style:none;padding:0;margin:0;display:grid;gap:6px}.rem li{display:flex;gap:10px;align-items:baseline}.rem li i{font-style:normal;font-weight:800;width:1.2em;color:var(--mut)}
+.rem li.y{color:var(--ok)}.rem li.y i{color:var(--ok)}.rem .pen{color:var(--bad);margin:10px 0 0}
 .tl time{font:600 15px 'IBM Plex Mono',monospace;white-space:nowrap}
 </style>
 <section class="done" id="done" aria-live="polite">
@@ -136,6 +141,7 @@ button,input{font:inherit}
     <h2>Rapport clos</h2>
     <p id="dtxt"></p>
     <ol class="tl" id="tl"></ol>
+    <div class="rem" id="rem"></div>
     <p><button class="copy big" type="button">Copier le rapport</button></p>
   </div>
 </section>
@@ -456,6 +462,8 @@ const HELP=`Commandes disponibles
   ps [-ef|aux]   ss -tnp / netstat -tnp   lsof -p <pid> / lsof -i   ip a
   last   who   w   id   whoami   hostname   uname -a   date   readlink <lien>   crontab -l
   history   clear   help
+Phase 2 (rapport complet) : kill <pid>   rm [-r] <chemin>   userdel [-f] <user>
+  sed -i '/motif/d' <fichier>   cp <src> /root/…   mkdir -p /root/…
 Les pipes marchent :  cut -d' ' -f1 /var/log/apache2/access.log | sort | uniq -c | sort -rn
 Flèches ↑ ↓ pour l'historique, Tab pour compléter.`;
 
@@ -551,6 +559,94 @@ const CMD={
 function hdtl(a,i,head){let n=10,file;for(let k=0;k<a.length;k++){const x=a[k];if(x==='-n')n=+a[++k];else if(/^-\d+$/.test(x))n=+x.slice(1);else file=x}
   const L=lines(file?text(res(file),head?'head':'tail'):i);return (head?L.slice(0,n):L.slice(-n)).join('\n')}
 
+/* ---------- Phase 2 : confinement ---------- */
+const RM={on:false,dead:new Set(),kw:4242,tick:0,copied:new Set(),lost:new Set(),coll:new Set(),back:0,won:false};
+const KWNODE=FS['/dev/shm/.kw'];
+const EVID=['/dev/shm/.kw','/var/www/html/uploads/thumb.php','/tmp/.cache/up.sh'];
+const LEGIT={'/etc/cron.d/php':1,'/etc/cron.d/e2scrub_all':1,'/var/www/html/uploads/avatar_12.jpg':1};
+const ZONES=['/dev/shm/','/tmp/','/var/www/html/uploads/','/etc/cron.d/','/etc/sudoers.d/','/root/preuves/'];
+const locked=c=>{if(!RM.on)throw new E(`${c}: bloqué pour l'instant. On observe sans modifier les preuves : la remédiation se débloque quand le rapport est complet (15/15).`)};
+const attackerOn=()=>!RM.dead.has(4019),kwOn=()=>!RM.dead.has(RM.kw),cronOn=()=>!!FS['/etc/cron.d/php-sessionclean2'];
+const delProc=pid=>Object.keys(FS).filter(k=>k===`/proc/${pid}`||k.startsWith(`/proc/${pid}/`)).forEach(k=>delete FS[k]);
+const setProc=pid=>{D(`/proc/${pid}`,{m:'dr-xr-xr-x',t:'Dec 11 03:35'});F(`/proc/${pid}/cmdline`,'[kworker/u8:3]',{m:'-r--r--r--',t:'Dec 11 03:35'});
+  F(`/proc/${pid}/status`,`Name:\t.kw\nState:\tS (sleeping)\nPid:\t${pid}\nPPid:\t1\nUid:\t0\t0\t0\t0`,{m:'-r--r--r--',t:'Dec 11 03:35'});F(`/proc/${pid}/exe`,'',{m:'lrwxrwxrwx',t:'Dec 11 03:35',link:'/dev/shm/.kw'})};
+CMD.ps=()=>PS.split('\n').filter(l=>{const p=+l.trim().split(/\s+/)[1];return !(RM.dead.has(p)&&p!==4242)&&!(p===4242&&!kwOn())})
+  .map(l=>/\s4242\s/.test(l)&&RM.kw!==4242?l.replace('    4242','    '+RM.kw).replace('03:09','03:35'):l).join('\n');
+CMD.ss=CMD.netstat=()=>SS.split('\n').filter(l=>!(l.includes('pid=4019')&&!attackerOn())&&!(l.includes('pid=4242')&&!kwOn())).map(l=>l.replace('pid=4242','pid='+RM.kw)).join('\n');
+CMD.who=()=>'root     pts/2        2026-12-11 03:29 (10.0.0.5)'+(attackerOn()?'\nsysupdate pts/1       2026-12-11 03:07 (203.0.113.66)':'');
+CMD.w=()=>' 03:35:00 up 3 days, 19:35,  '+(attackerOn()?2:1)+' users,  load average: 0.08, 0.05, 0.01\nUSER     TTY      FROM             LOGIN@   IDLE WHAT\nroot     pts/2    10.0.0.5         03:29    0.00s w'+(attackerOn()?'\nsysupdate pts/1   203.0.113.66     03:07   21:40  -bash':'');
+CMD.last=()=>attackerOn()?LAST:LAST.replace('Fri Dec 11 03:07   still logged in','Fri Dec 11 03:07 - 03:35  (00:28)');
+CMD.lsof=a=>{const head='COMMAND      PID USER   FD   TYPE DEVICE SIZE/OFF   NODE NAME',k=RM.kw;
+  const kw=kwOn()?[`[kworker/u8:3] ${k} root  cwd    DIR    8,1     4096      2 /`,`[kworker/u8:3] ${k} root  txt    REG   0,25    18432    117 /dev/shm/.kw${FS['/dev/shm/.kw']?'':' (deleted)'}`,`[kworker/u8:3] ${k} root    3u  IPv4  41876      0t0    TCP 10.0.0.15:41876->198.51.100.23:8443 (ESTABLISHED)`]:[];
+  const net=['sshd          412 root    3u  IPv4  15201      0t0    TCP *:22 (LISTEN)','apache2       510 root    4u  IPv6  15330      0t0    TCP *:80 (LISTEN)',...(attackerOn()?['sshd         4019 root    4u  IPv4  40122      0t0    TCP 10.0.0.15:22->203.0.113.66:51244 (ESTABLISHED)']:[]),...kw.slice(2)];
+  if(a.includes('-i'))return [head,...net].join('\n');const pi=a.indexOf('-p');
+  if(pi>=0)return +a[pi+1]===k&&kwOn()?[head,...kw].join('\n'):a[pi+1]?head:'lsof: -p demande un PID';
+  throw new E('lsof: utilise  lsof -p <pid>  ou  lsof -i')};
+CMD.kill=a=>{locked('kill');const ps=a.filter(x=>/^\d+$/.test(x));if(!ps.length)throw new E('kill: usage : kill [-9] <pid>');const o=[];
+  for(const s of ps){const p=+s;
+    if(p===4388||p===4394){o.push(`kill: ${p} est ta propre session d'analyse, on évite.`);continue}
+    if([1,2,19,23,31,388,412,455,510,2311,2312].includes(p)){RM.coll.add('kill'+p);o.push(`⚠ ${p} est un processus légitime du serveur : dommage collatéral (−20). Il redémarre tout seul… cette fois.`);continue}
+    if((p===4019||p===4025)&&attackerOn()){RM.dead.add(4019);RM.dead.add(4025);o.push('Session SSH de sysupdate (203.0.113.66) coupée.');continue}
+    if(p===RM.kw&&kwOn()){RM.dead.add(p);delProc(p);o.push(`Processus ${p} arrêté.`);if(cronOn())RM.tick=3;continue}
+    o.push(`kill: (${p}) - Aucun processus de ce type`)}
+  return o.join('\n')};
+CMD.rm=a=>{locked('rm');const[f,r]=flags(a);if(!r.length)throw new E('rm: opérande manquant');const o=[];
+  for(const x of r){const p=res(x);const n=FS[p];
+    if(!n){if(!f.has('f'))o.push(`rm: impossible de supprimer '${x}': Aucun fichier ou dossier de ce type`);continue}
+    if(ZONES.includes(p+'/')||!ZONES.some(z=>p.startsWith(z))){o.push(`rm: refusé — ${p} n'est pas dans une zone compromise. Tu risques de casser le serveur.`);continue}
+    if(n.dir&&!f.has('r')){o.push(`rm: impossible de supprimer '${x}': est un dossier (rm -r)`);continue}
+    for(const v of Object.keys(FS).filter(k=>k===p||k.startsWith(p+'/'))){
+      if(EVID.includes(v)&&!RM.copied.has(v)){RM.lost.add(v);o.push(`⚠ ${v} supprimé sans copie : preuve détruite (−50).`)}
+      if(LEGIT[v]){RM.coll.add(v);o.push(`⚠ ${v} était un fichier légitime : dommage collatéral (−20).`)}
+      delete FS[v]}
+    if(p==='/dev/shm/.kw'&&cronOn()&&!RM.tick)RM.tick=3}
+  return o.join('\n')||null};
+CMD.cp=a=>{const[,r]=flags(a);if(r.length<2)throw new E('cp: usage : cp <source> <destination>');const src=res(r[0]);let dst=res(r[1]);const n=need(src,'cp');
+  if(n.dir)throw new E('cp: copie fichier par fichier ici (pas de -r)');if(!dst.startsWith('/root/'))throw new E('cp: copie seulement vers /root/ (par exemple /root/preuves/)');
+  if(FS[dst]&&FS[dst].dir)dst=dst+'/'+base(src);const par=dst.slice(0,dst.lastIndexOf('/'))||'/';
+  if(!FS[par]||!FS[par].dir)throw new E(`cp: impossible de créer '${r[1]}': Aucun fichier ou dossier de ce type (mkdir d'abord)`);
+  const real=n.link||src;const node=FS[real];if(!node)throw new E(`cp: ${r[0]}: lien cassé`);
+  FS[dst]=Object.assign({},node,{t:'Dec 11 03:35',m:node.m,o:'root     root'});if(EVID.includes(real))RM.copied.add(real);return null};
+CMD.mkdir=a=>{const[f,r]=flags(a);if(!r.length)throw new E('mkdir: opérande manquant');for(const x of r){const p=res(x);
+  if(!p.startsWith('/root/'))throw new E('mkdir: seulement sous /root/ ici');if(FS[p])throw new E(`mkdir: impossible de créer le répertoire '${x}': Le fichier existe`);
+  const par=p.slice(0,p.lastIndexOf('/'))||'/';if(!FS[par]){if(!f.has('p'))throw new E(`mkdir: impossible de créer le répertoire '${x}': Aucun fichier ou dossier de ce type`);D(par,{t:'Dec 11 03:35'})}
+  D(p,{t:'Dec 11 03:35'})}return null};
+CMD.userdel=a=>{locked('userdel');const[f,r]=flags(a);const u=r[0];if(!u)throw new E('userdel: usage : userdel [-f] <utilisateur>');
+  if(['root','marc','www-data','sshd','daemon','bin','sys'].includes(u))throw new E(`userdel: refusé — ${u} est un compte légitime.`);
+  if(u!=='sysupdate'||!/^sysupdate:/m.test(FS['/etc/passwd'].c))throw new E(`userdel: l'utilisateur '${u}' n'existe pas`);
+  if(attackerOn()&&!f.has('f'))throw new E('userdel: user sysupdate is currently used by process 4025');
+  ['/etc/passwd','/etc/shadow'].forEach(p=>FS[p].c=FS[p].c.split('\n').filter(l=>!l.startsWith('sysupdate:')).join('\n'));
+  return attackerOn()?'userdel: compte supprimé, mais sysupdate est encore connecté (processus 4025). Pense à couper sa session.':null};
+CMD.sed=a=>{locked('sed');const[f,r]=flags(a);const m=(r[0]||'').match(/^\/(.+)\/d$/);
+  if(!f.has('i')||!m||!r[1])throw new E("sed: seule la forme  sed -i '/motif/d' <fichier>  est disponible ici");
+  const p=res(r[1]);const n=need(p,'sed');if(n.dir||n.bin||n.link)throw new E(`sed: ${r[1]}: pas un fichier texte`);
+  if(!['/root/.ssh/authorized_keys','/etc/passwd','/etc/shadow'].includes(p)&&!ZONES.some(z=>p.startsWith(z)))throw new E(`sed: refusé — ${p} n'est pas un fichier compromis`);
+  const re=rx(m[1]);const L=lines(n.c);const gone=L.filter(l=>re.test(l));n.c=L.filter(l=>!re.test(l)).join('\n');const o=[];
+  if(!gone.length)o.push('sed: aucune ligne supprimée (motif introuvable)');
+  if(gone.some(l=>/marc@|^root:|^marc:|^www-data:|^daemon:|^sshd:/.test(l))){RM.coll.add('sed:'+p+gone.length);o.push('⚠ Tu as supprimé une ligne légitime : dommage collatéral (−20).')}
+  return o.join('\n')||null};
+function cronTick(){if(RM.tick<=0)return;RM.tick--;if(RM.tick||!cronOn())return;
+  const got=!FS['/dev/shm/.kw'],down=!kwOn();if(!got&&!down)return;
+  if(got)FS['/dev/shm/.kw']=Object.assign({},KWNODE,{t:'Dec 11 03:35'});
+  if(down){RM.kw=RM.kw===4242?4511:RM.kw+37;setProc(RM.kw)}RM.back++;
+  print(`[03:35] CRON : php-sessionclean2 a ${got?'retéléchargé':'retrouvé'} /dev/shm/.kw${down?` et relancé l'implant (PID ${RM.kw})`:''}. La persistance est toujours là : supprime-la d'abord !`,'e')}
+const GOALS=[
+ ["Couper la session SSH de l'attaquant",()=>!attackerOn()],
+ ['Supprimer la tâche cron malveillante',()=>!cronOn()],
+ ["Arrêter l'implant",()=>!kwOn()],
+ ["Effacer l'implant et le webshell du disque",()=>!FS['/dev/shm/.kw']&&!FS['/var/www/html/uploads/thumb.php']],
+ ['Supprimer le compte caché',()=>!/^sysupdate:/m.test(FS['/etc/passwd'].c)],
+ ["Retirer la clé SSH de l'attaquant (en gardant celle de Marc)",()=>{const c=FS['/root/.ssh/authorized_keys'].c;return !/n1ght0wl/.test(c)&&/marc@/.test(c)}],
+ ['Retirer la règle sudo de www-data',()=>!FS['/etc/sudoers.d/www-data']],
+ ["Mettre l'implant, le webshell et up.sh à l'abri dans /root/ avant de les supprimer",()=>EVID.every(e=>RM.copied.has(e))]
+];
+const remScore=()=>Math.max(0,GOALS.filter(g=>g[1]()).length*25-RM.lost.size*50-RM.coll.size*20);
+function updRem(){const el=document.getElementById('rem');if(!el||!RM.on)return;const ok=GOALS.map(g=>g[1]());const n=ok.filter(Boolean).length;
+  el.innerHTML=`<h3>Phase 2 · Confinement <span>${remScore()} / 200</span></h3>
+  <p>Le terminal accepte maintenant <code>kill</code>, <code>rm</code>, <code>userdel</code>, <code>sed -i '/motif/d'</code>, <code>cp</code> et <code>mkdir</code>. Nettoie la machine sans détruire de preuve ni casser le serveur. L'ordre compte. Cette phase repart de zéro si tu recharges la page.</p>
+  <ul>${GOALS.map((g,i)=>`<li class="${ok[i]?'y':''}"><i>${ok[i]?'✓':'○'}</i>${esc(g[0])}</li>`).join('')}</ul>
+  <p class="pen">${RM.lost.size?`Preuves détruites : ${RM.lost.size} (−${RM.lost.size*50}). `:''}${RM.coll.size?`Dommages collatéraux : ${RM.coll.size} (−${RM.coll.size*20}). `:''}${RM.back?`L'implant est revenu ${RM.back} fois.`:''}</p>`;
+  if(n===GOALS.length&&!RM.won){RM.won=true;print(`=== Machine assainie : ${remScore()}/200 en confinement. Beau travail. ===`,'p')}}
 function run(line){
   const t=tok(line);if(!t.length)return null;const stages=[[]];t.forEach(x=>x.pipe?stages.push([]):stages[stages.length-1].push(x));
   let data='';for(const s of stages){if(!s.length)throw new E('bash: erreur de syntaxe près du symbole « | »');
@@ -562,7 +658,7 @@ function run(line){
 
 function exec(line){print(prompt()+' '+line,'p');if(line.trim()){hist.push(line);hi=hist.length}
   try{const r=run(line);if(r!==null&&r!==undefined&&r!=='')print(r)}catch(e){print(e instanceof E?e.message:'erreur : '+e.message,'e')}
-  pr.textContent=prompt()}
+  cronTick();updRem();pr.textContent=prompt()}
 
 document.getElementById('f').addEventListener('submit',e=>{e.preventDefault();const v=inp.value;inp.value='';exec(v)});
 inp.addEventListener('keydown',e=>{
@@ -628,7 +724,8 @@ function paint(){let pts=0,n=0;Q.forEach(x=>{const el=document.getElementById('q
   let hd=el.querySelector('.hint');if(S.hint[x.id]&&!hd){hd=document.createElement('div');hd.className='hint';hd.textContent=x.h;el.appendChild(hd)}});
   document.getElementById('pts').textContent=pts;document.getElementById('cnt').textContent=n+'/'+N;document.getElementById('prog').style.width=(n/N*100)+'%';
   if(n===N&&!S.end){S.end=Date.now();save()}
-  const dn=document.getElementById('done');dn.classList.toggle('on',n===N);if(n===N)showDone(pts)}
+  const dn=document.getElementById('done');dn.classList.toggle('on',n===N);if(n===N)showDone(pts);
+  if(n===N&&!RM.on){RM.on=true;print('=== Rapport clos. Phase 2 débloquée : confinement. kill, rm, userdel et sed -i sont actifs. Objectifs sous le rapport. ===','p');updRem()}}
 function check(id,v,m){const x=Q.find(q=>q.id===id);if(S.ok[id])return;
   if(!v.trim()){m.textContent='Écris une réponse.';m.className='msg no';return}
   if(sha256('dl0:'+normA(v,id))===x.k){S.ok[id]=1;S.val[id]=v.trim();save();paint()}
@@ -653,7 +750,7 @@ notes.addEventListener('input',()=>{clearTimeout(nt);nt=setTimeout(()=>{S.notes=
 const reportText=()=>{let pts=0;const L=['RAPPORT D\'INCIDENT 2026-1211 — srv-web-02 (Lumen Logistique, fictif)',''];
   let c='';Q.forEach((x,i)=>{if(x.c!==c){c=x.c;L.push('## '+c)}const ok=S.ok[x.id];if(ok)pts+=ptsOf(x.id);
     const v=x.type==='qcm'&&ok?x.opts.find(o=>o[0]===S.val[x.id])[1]:S.val[x.id];L.push(`${pad(i+1)}. ${x.t} : ${ok?v:'(non trouvé)'}`)});
-  L.push('',`Score : ${pts}/${MAX}`+(S.start&&S.end?` · Durée : ${fmtT(S.end-S.start)}`:''));if(S.notes)L.push('','Notes :',S.notes);return L.join('\n')};
+  L.push('',`Score : ${pts}/${MAX}`+(S.start&&S.end?` · Durée : ${fmtT(S.end-S.start)}`:''));if(RM.on){L.push('','## Confinement : '+remScore()+'/200');GOALS.forEach(g=>L.push((g[1]()?'[x] ':'[ ] ')+g[0]))}if(S.notes)L.push('','Notes :',S.notes);return L.join('\n')};
 document.addEventListener('click',async e=>{const b=e.target.closest('.copy');if(!b)return;try{await navigator.clipboard.writeText(reportText());b.textContent='Rapport copié'}catch{b.textContent='Copie refusée par le navigateur'}setTimeout(()=>b.textContent='Copier le rapport',2200)});
 function showDone(pts){const pct=pts/MAX;const grade=pct>=.95?'Analyste légendaire':pct>=.8?'Analyste senior':pct>=.6?'Analyste confirmé':'Analyste junior';
   document.getElementById('dtxt').textContent=`Les ${N} preuves sont réunies : ${pts} points sur ${MAX}`+(S.start&&S.end?`, en ${fmtT(S.end-S.start)}`:'')+`. Grade : ${grade}. Voici la nuit reconstituée à partir de tes réponses.`;

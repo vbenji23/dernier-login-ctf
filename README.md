@@ -9,6 +9,10 @@ Ouvre `index.html` dans un navigateur, ou utilise la version GitHub Pages. Le je
 
 https://vbenji23.github.io/dernier-login-ctf/ liens web github pages 
 
+## Phase 2 : confinement
+
+Une fois le rapport complet, le terminal débloque `kill`, `rm`, `userdel` et `sed -i`. Il faut alors nettoyer la machine : 8 objectifs pour 200 points. L'ordre compte, car l'attaquant a laissé une persistance. Détruire une preuve sans l'avoir copiée coûte des points, tout comme abîmer un fichier ou un compte légitime.
+
 ## Ce que le jeu fait travailler
 
 - Lecture de journaux Apache et `auth.log`, et comptage avec `cut | sort | uniq -c`
@@ -19,6 +23,7 @@ https://vbenji23.github.io/dernier-login-ctf/ liens web github pages
 - Processus déguisés, `/proc`, connexions réseau (`ps`, `ss`)
 - Analyse rapide d'un binaire (`strings`) et décodage (Base64, ROT13)
 - Traces d'exfiltration
+- Remédiation : bon ordre de nettoyage, conservation des preuves, pas de dommage collatéral
 
 ## Commandes du terminal
 
